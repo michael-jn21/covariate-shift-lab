@@ -1,14 +1,14 @@
 # Covariate Shift Lab
 
-## Summary
+**How much do additional training data help when they come from a different distribution?**
 
-For my master's thesis, I used Python to test how much extra training data from a different distribution can improve predictions. Across 25 simulated scenarios, I compared a linear regression fit trained on a small target dataset with one that also used a larger source dataset.
+In this Python simulation accompanying my master's thesis, I compare two linear regression fits on the same prediction task. One uses only data from the target distribution. The other pools the target data with a larger source sample. I also compare the measured prediction error with a theoretical quantity that summarizes how much information each sample provides.
 
-Adding source data improved target predictions on average in all 25 scenarios. The reduction in **excess prediction error** fell from **91% when the distributions matched** to **30% at the strongest shift tested**.
+With 600 source observations, 100 target observations, and 40 features, pooling reduced mean target excess risk by **91% when the covariances matched** and by **30% at the strongest shift in the experiment**.
 
-![Pooling reduces target excess risk across the sweep, and the gap narrows as source covariance decay increases](results/figures/alpha_sweep_pooled_vs_target.png)
+![Mean target excess risk for pooled and target-only least squares across the source covariance sweep](results/figures/alpha_sweep_pooled_vs_target.png)
 
-The left panel compares the two fitted models. The right panel compares the simulated pooled risk with the theoretical quantity $T$ and the population approximation. The shaded bands show Monte Carlo uncertainty in the means over 300 runs per setting.
+The markers show means over 300 simulation repetitions at each setting. The shaded bands are approximate pointwise 95% confidence intervals for the Monte Carlo means. The other curves show the theoretical quantity, a population approximation for pooled risk, and the exact expected risk of the target-only fit.
 
 ## Simulation setup
 
@@ -46,41 +46,39 @@ $T(n,m,\alpha,p)$ summarizes the scale of pooled target excess risk at unit nois
 
 Let $S_j=j^{-\alpha}/Z_\alpha$ and $T_j=1/p$ be the fractions of source and target variance in coordinate $j$. Both covariance matrices have trace $p$, so $nS_j$ and $mT_j$ are proportional to the expected contributions of the two samples to the pooled Gram matrix in that direction. The set $J^c$ contains the coordinates where the source contributes at least as much as the target. The number $d$ counts the remaining coordinates.
 
-```math
+$$
 J^c=\{j:nS_j\ge mT_j\},
 \qquad
 J=\{1,\ldots,p\}\setminus J^c,
 \qquad
 d=|J|.
-```
+$$
 
 Then
 
-```math
+$$
 \begin{aligned}
 T(n,m,\alpha,p)
 &=\frac d m+\frac1n\sum_{j\in J^c}\frac{T_j}{S_j}\\
 &=\sum_{j=1}^p\min\left\{\frac{T_j}{nS_j},\frac1m\right\}\\
 &=\sum_{j=1}^p\frac{T_j}{\max\{nS_j,mT_j\}}.
 \end{aligned}
-```
+$$
 
 For each coordinate, $T$ takes the smaller of the source risk term $T_j/(nS_j)$ and the target risk term $T_j/(mT_j)=1/m$. Both have the same numerator $T_j$, so the smaller risk term comes from the larger expected information contribution in the denominator.
 
 ### Comparison curves
 
-The pooled OLS fit uses the realized Gram matrix $G=X_S^\top X_S+X_T^\top X_T$. At unit noise variance, the expected target excess risk conditional on that design is $\mathrm{tr}(\Sigma_T G^{-1})$. The **population pooled approximation** is a deterministic risk curve obtained by replacing $G$ by its expectation before inversion.
+The **population pooled approximation** replaces the random sample Gram matrix by its expectation before inverting. At $\sigma^2=1$, this gives
 
 $$
-\mathrm{tr}\left(\Sigma_T(n\Sigma_S+m\Sigma_T)^{-1}\right)
+\operatorname{tr}\left(\Sigma_T(n\Sigma_S+m\Sigma_T)^{-1}\right)
 =\sum_{j=1}^p\frac{T_j}{nS_j+mT_j}.
 $$
 
-The expected risk of pooled OLS averages over the realized designs after inversion. Matrix inversion is convex in the positive semidefinite order, so $(\mathbb E[G])^{-1}\preceq\mathbb E[G^{-1}]$. The population approximation is therefore a lower bound on the expected pooled risk.
+The two deterministic pooled curves therefore differ by how they combine information from the two samples. The population approximation uses the sum, while $T$ uses the maximum. Since the sum is between one and two times the maximum, the population approximation lies between $T/2$ and $T$ in this setup.
 
-The population approximation sums the source and target information in each coordinate, while $T$ uses their maximum. Since the sum is between one and two times the maximum, the population approximation lies between $T/2$ and $T$ in this setup.
-
-The **target-only Wishart benchmark** is the exact expected target excess risk of target-only least squares under the Gaussian design, $\sigma^2 p/(m-p-1)$ for $m>p+1$. It equals 0.678 here.
+The **target-only Wishart curve** is the exact expected target excess risk of target-only least squares under the Gaussian design, $\sigma^2 p/(m-p-1)$ for $m>p+1$. It equals 0.678 here.
 
 ## Results and interpretation
 
@@ -106,3 +104,7 @@ python scripts/run_alpha_sweep.py
 ~~~
 
 The script uses a fixed seed and writes the [per-fit results](results/alpha_sweep_results.csv) and the [figure](results/figures/alpha_sweep_pooled_vs_target.png). All data are generated by the script.
+
+## Implementation note
+
+I designed the simulation and interpreted the results. I used AI tools to help write the Python implementation.
